@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parkour Bestenliste</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; background: #10141a; color: #e8eef4; }
+    main { max-width: 860px; margin: 0 auto; padding: 28px 16px 48px; }
+    h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    p { color: #b7c3d0; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+    button { background: #1c2530; color: #e8eef4; border: 1px solid #3a4a5c; border-radius: 6px; padding: 8px 12px; cursor: pointer; }
+    button.on { background: #2d6cdf; border-color: #2d6cdf; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #2a3542; }
+    th { color: #9aabbc; font-weight: 600; }
+    .empty { color: #8b9aab; padding: 18px 0; }
+    a { color: #8ec5ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Parkour Bestenliste</h1>
+    <p>Online-Zeiten für Neon-Dächer und Vulkanlauf. Sortiert nach bester Zeit.</p>
+    <div class="filters" id="kurse"></div>
+    <div class="filters" id="modi"></div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Name</th><th>Zeit</th><th>Parkour</th><th>Datum</th></tr>
+      </thead>
+      <tbody id="liste"></tbody>
+    </table>
+    <p class="empty" id="leer" hidden>Noch keine Zeiten eingetragen.</p>
+    <p><a href="parkour/scores.json">scores.json</a> · <a href="parkour/top10.txt">top10.txt</a></p>
+  </main>
+  <script>
+    var kurse = [
+      { id: "alle", label: "Alle" },
+      { id: "neon", label: "Neon-Dächer" },
+      { id: "vulkan", label: "Vulkanlauf" }
+    ];
+    var modi = [
+      { id: "alle", label: "Alle" },
+      { id: "leicht", label: "Leicht" },
+      { id: "normal", label: "Normal" },
+      { id: "profi", label: "Profi" }
+    ];
+    var kurs = "alle";
+    var modus = "alle";
+    var scores = [];
+
+    function zeitText(sekunden) {
+      var s = Number(sekunden);
+      if (!isFinite(s)) return "--:--.--";
+      var m = Math.floor(s / 60);
+      var rest = s - m * 60;
+      var ganz = Math.floor(rest);
+      var hundertstel = Math.round((rest - ganz) * 100);
+      if (hundertstel === 100) { ganz += 1; hundertstel = 0; }
+      if (ganz === 60) { m += 1; ganz = 0; }
+      return m + ":" + String(ganz).padStart(2, "0") + "." + String(hundertstel).padStart(2, "0");
+    }
+
+    function knoepfe(ziel, eintraege, aktuell, setzen) {
+      ziel.innerHTML = "";
+      eintraege.forEach(function (e) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = e.label;
+        if (e.id === aktuell) b.className = "on";
+        b.onclick = function () { setzen(e.id); zeichnen(); };
+        ziel.appendChild(b);
+      });
+    }
+
+    function zeichnen() {
+      knoepfe(document.getElementById("kurse"), kurse, kurs, function (v) { kurs = v; });
+      knoepfe(document.getElementById("modi"), modi, modus, function (v) { modus = v; });
+      var rows = scores.filter(function (s) {
+        return (kurs === "alle" || s.parkour === kurs) && (modus === "alle" || s.difficulty === modus);
+      }).slice().sort(function (a, b) { return a.time - b.time; });
+      var liste = document.getElementById("liste");
+      liste.innerHTML = "";
+      rows.slice(0, 10).forEach(function (s, i) {
+        var tr = document.createElement("tr");
+        var name = kurse.filter(function (k) { return k.id === s.parkour; })[0];
+        tr.innerHTML = "<td></td><td></td><td></td><td></td><td></td>";
+        tr.children[0].textContent = (i + 1) + ".";
+        tr.children[1].textContent = s.name || "";
+        tr.children[2].textContent = zeitText(s.time);
+        tr.children[3].textContent = (name ? name.label : s.parkour) + (s.difficulty ? " · " + s.difficulty : "");
+        tr.children[4].textContent = s.date || "";
+        liste.appendChild(tr);
+      });
+      document.getElementById("leer").hidden = rows.length > 0;
+    }
+
+    fetch("parkour/scores.json", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        scores = Array.isArray(data) ? data : (data.scores || []);
+        zeichnen();
+      })
+      .catch(function () {
+        document.getElementById("leer").hidden = false;
+        document.getElementById("leer").textContent = "Die Bestenliste konnte nicht geladen werden.";
+      });
+  </script>
+</body>
+</html>
